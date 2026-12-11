@@ -3,27 +3,17 @@ package net.minecraft.entity.ai;
 import com.google.common.collect.Lists;
 import java.util.Iterator;
 import java.util.List;
-import net.minecraft.profiler.Profiler;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public class EntityAITasks
 {
-    private static final Logger logger = LogManager.getLogger();
     private List<EntityAITasks.EntityAITaskEntry> taskEntries = Lists.<EntityAITasks.EntityAITaskEntry>newArrayList();
     private List<EntityAITasks.EntityAITaskEntry> executingTaskEntries = Lists.<EntityAITasks.EntityAITaskEntry>newArrayList();
-    private final Profiler theProfiler;
     private int tickCount;
-    private int tickRate = 3;
-
-    public EntityAITasks(Profiler profilerIn)
-    {
-        this.theProfiler = profilerIn;
-    }
+    private final int tickRate = 3;
 
     public void addTask(int priority, EntityAIBase task)
     {
-        this.taskEntries.add(new EntityAITasks.EntityAITaskEntry(priority, task));
+        this.taskEntries.add(new EntityAITaskEntry(priority, task));
     }
 
     public void removeTask(EntityAIBase task)
@@ -50,11 +40,9 @@ public class EntityAITasks
 
     public void onUpdateTasks()
     {
-        this.theProfiler.startSection("goalSetup");
-
-        if (this.tickCount++ % this.tickRate == 0)
+        if (this.tickCount++ % tickRate == 0)
         {
-            Iterator iterator = this.taskEntries.iterator();
+            Iterator<EntityAITaskEntry> iterator = this.taskEntries.iterator();
             label38:
 
             while (true)
@@ -68,7 +56,7 @@ public class EntityAITasks
                         break label38;
                     }
 
-                    entityaitasks$entityaitaskentry = (EntityAITasks.EntityAITaskEntry)iterator.next();
+                    entityaitasks$entityaitaskentry = iterator.next();
                     boolean flag = this.executingTaskEntries.contains(entityaitasks$entityaitaskentry);
 
                     if (!flag)
@@ -107,21 +95,15 @@ public class EntityAITasks
             }
         }
 
-        this.theProfiler.endSection();
-        this.theProfiler.startSection("goalTick");
-
         for (EntityAITasks.EntityAITaskEntry entityaitasks$entityaitaskentry2 : this.executingTaskEntries)
         {
             entityaitasks$entityaitaskentry2.action.updateTask();
         }
-
-        this.theProfiler.endSection();
     }
 
     private boolean canContinue(EntityAITasks.EntityAITaskEntry taskEntry)
     {
-        boolean flag = taskEntry.action.continueExecuting();
-        return flag;
+        return taskEntry.action.continueExecuting();
     }
 
     private boolean canUse(EntityAITasks.EntityAITaskEntry taskEntry)
@@ -152,7 +134,7 @@ public class EntityAITasks
         return (taskEntry1.action.getMutexBits() & taskEntry2.action.getMutexBits()) == 0;
     }
 
-    class EntityAITaskEntry
+    static class EntityAITaskEntry
     {
         public EntityAIBase action;
         public int priority;

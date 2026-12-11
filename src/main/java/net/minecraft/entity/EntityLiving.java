@@ -1,6 +1,9 @@
 package net.minecraft.entity;
 
 import java.util.UUID;
+
+import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.ai.EntityJumpHelper;
@@ -44,20 +47,27 @@ public abstract class EntityLiving extends EntityLivingBase
 {
     public int livingSoundTime;
     protected int experienceValue;
+    @Getter
     private EntityLookHelper lookHelper;
+    @Getter
     protected EntityMoveHelper moveHelper;
+    @Getter
     protected EntityJumpHelper jumpHelper;
     private EntityBodyHelper bodyHelper;
+    @Getter
     protected PathNavigate navigator;
     protected final EntityAITasks tasks;
     protected final EntityAITasks targetTasks;
+    @Getter
     private EntityLivingBase attackTarget;
     private EntitySenses senses;
     private ItemStack[] equipment = new ItemStack[5];
     protected float[] equipmentDropChances = new float[5];
+    @Setter
     private boolean canPickUpLoot;
     private boolean persistenceRequired;
     private boolean isLeashed;
+    @Getter
     private Entity leashedToEntity;
     private NBTTagCompound leashNBTTag;
     private UUID teamUuid = null;
@@ -66,8 +76,8 @@ public abstract class EntityLiving extends EntityLivingBase
     public EntityLiving(World worldIn)
     {
         super(worldIn);
-        this.tasks = new EntityAITasks(worldIn != null && worldIn.theProfiler != null ? worldIn.theProfiler : null);
-        this.targetTasks = new EntityAITasks(worldIn != null && worldIn.theProfiler != null ? worldIn.theProfiler : null);
+        this.tasks = new EntityAITasks();
+        this.targetTasks = new EntityAITasks();
         this.lookHelper = new EntityLookHelper(this);
         this.moveHelper = new EntityMoveHelper(this);
         this.jumpHelper = new EntityJumpHelper(this);
@@ -92,34 +102,9 @@ public abstract class EntityLiving extends EntityLivingBase
         return new PathNavigateGround(this, worldIn);
     }
 
-    public EntityLookHelper getLookHelper()
-    {
-        return this.lookHelper;
-    }
-
-    public EntityMoveHelper getMoveHelper()
-    {
-        return this.moveHelper;
-    }
-
-    public EntityJumpHelper getJumpHelper()
-    {
-        return this.jumpHelper;
-    }
-
-    public PathNavigate getNavigator()
-    {
-        return this.navigator;
-    }
-
     public EntitySenses getEntitySenses()
     {
         return this.senses;
-    }
-
-    public EntityLivingBase getAttackTarget()
-    {
-        return this.attackTarget;
     }
 
     public void setAttackTarget(EntityLivingBase entitylivingbaseIn)
@@ -161,15 +146,12 @@ public abstract class EntityLiving extends EntityLivingBase
     public void onEntityUpdate()
     {
         super.onEntityUpdate();
-        this.worldObj.theProfiler.startSection("mobBaseTick");
 
         if (this.isEntityAlive() && this.rand.nextInt(1000) < this.livingSoundTime++)
         {
             this.livingSoundTime = -this.getTalkInterval();
             this.playLivingSound();
         }
-
-        this.worldObj.theProfiler.endSection();
     }
 
     protected int getExperiencePoints(EntityPlayer player)
@@ -390,7 +372,6 @@ public abstract class EntityLiving extends EntityLivingBase
     public void onLivingUpdate()
     {
         super.onLivingUpdate();
-        this.worldObj.theProfiler.startSection("looting");
 
         if (!this.worldObj.isRemote && this.canPickUpLoot() && !this.dead && this.worldObj.getGameRules().getBoolean("mobGriefing"))
         {
@@ -402,8 +383,6 @@ public abstract class EntityLiving extends EntityLivingBase
                 }
             }
         }
-
-        this.worldObj.theProfiler.endSection();
     }
 
     protected void updateEquipmentIfNeeded(EntityItem itemEntity)
@@ -424,7 +403,7 @@ public abstract class EntityLiving extends EntityLivingBase
                     {
                         flag = true;
                     }
-                    else if (itemstack.getItem() instanceof ItemSword && itemstack1.getItem() instanceof ItemSword)
+                    else if (itemstack.getItem() instanceof ItemSword)
                     {
                         ItemSword itemsword = (ItemSword)itemstack.getItem();
                         ItemSword itemsword1 = (ItemSword)itemstack1.getItem();
@@ -559,33 +538,15 @@ public abstract class EntityLiving extends EntityLivingBase
     protected final void updateEntityActionState()
     {
         ++this.entityAge;
-        this.worldObj.theProfiler.startSection("checkDespawn");
         this.despawnEntity();
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("sensing");
         this.senses.clearSensingCache();
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("targetSelector");
         this.targetTasks.onUpdateTasks();
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("goalSelector");
         this.tasks.onUpdateTasks();
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("navigation");
         this.navigator.onUpdateNavigation();
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("mob tick");
         this.updateAITasks();
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("controls");
-        this.worldObj.theProfiler.startSection("move");
         this.moveHelper.onUpdateMoveHelper();
-        this.worldObj.theProfiler.endStartSection("look");
         this.lookHelper.onUpdateLook();
-        this.worldObj.theProfiler.endStartSection("jump");
         this.jumpHelper.doJump();
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.endSection();
     }
 
     protected void updateAITasks()
@@ -951,11 +912,6 @@ public abstract class EntityLiving extends EntityLivingBase
         return this.canPickUpLoot;
     }
 
-    public void setCanPickUpLoot(boolean canPickup)
-    {
-        this.canPickUpLoot = canPickup;
-    }
-
     public boolean isNoDespawnRequired()
     {
         return this.persistenceRequired;
@@ -1040,7 +996,7 @@ public abstract class EntityLiving extends EntityLivingBase
 
             if (!this.worldObj.isRemote && sendPacket && this.worldObj instanceof WorldServer)
             {
-                ((WorldServer)this.worldObj).getEntityTracker().sendToAllTrackingEntity(this, new S1BPacketEntityAttach(1, this, (Entity)null));
+                ((WorldServer)this.worldObj).getEntityTracker().sendToAllTrackingEntity(this, new S1BPacketEntityAttach(1, this, null));
             }
         }
     }
@@ -1053,11 +1009,6 @@ public abstract class EntityLiving extends EntityLivingBase
     public boolean getLeashed()
     {
         return this.isLeashed;
-    }
-
-    public Entity getLeashedToEntity()
-    {
-        return this.leashedToEntity;
     }
 
     public void setLeashedToEntity(Entity entityIn, boolean sendAttachNotification)
@@ -1145,7 +1096,7 @@ public abstract class EntityLiving extends EntityLivingBase
 
     public void setNoAI(boolean disable)
     {
-        this.dataWatcher.updateObject(15, Byte.valueOf((byte)(disable ? 1 : 0)));
+        this.dataWatcher.updateObject(15, (byte) (disable ? 1 : 0));
     }
 
     public boolean isAIDisabled()

@@ -33,6 +33,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import javax.imageio.ImageIO;
+
+import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandResultStats;
 import net.minecraft.command.ICommandManager;
@@ -47,7 +50,6 @@ import net.minecraft.network.ServerStatusResponse;
 import net.minecraft.network.play.server.S03PacketTimeUpdate;
 import net.minecraft.profiler.IPlayerUsage;
 import net.minecraft.profiler.PlayerUsageSnooper;
-import net.minecraft.profiler.Profiler;
 import net.minecraft.server.management.PlayerProfileCache;
 import net.minecraft.server.management.ServerConfigurationManager;
 import net.minecraft.util.BlockPos;
@@ -86,43 +88,64 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
     private final PlayerUsageSnooper usageSnooper = new PlayerUsageSnooper("server", this, getCurrentTimeMillis());
     private final File anvilFile;
     private final List<ITickable> playersOnline = Lists.<ITickable>newArrayList();
+    @Getter
     protected final ICommandManager commandManager;
-    public final Profiler theProfiler = new Profiler();
+    @Getter
     private final NetworkSystem networkSystem;
     private final ServerStatusResponse statusResponse = new ServerStatusResponse();
     private final Random random = new Random();
     private int serverPort = -1;
     public WorldServer[] worldServers;
     private ServerConfigurationManager serverConfigManager;
+    @Getter
     private boolean serverRunning = true;
+    @Getter
     private boolean serverStopped;
+    @Getter
     private int tickCounter;
+    @Getter
     protected final Proxy serverProxy;
     public String currentTask;
     public int percentDone;
+    @Setter
     private boolean onlineMode;
+    @Setter
     private boolean canSpawnAnimals;
+    @Setter
     private boolean canSpawnNPCs;
     private boolean pvpEnabled;
+    @Setter
     private boolean allowFlight;
     private String motd;
+    @Setter
+    @Getter
     private int buildLimit;
+    @Getter
     private int maxPlayerIdleMinutes = 0;
     public final long[] tickTimeArray = new long[100];
     public long[][] timeOfLastDimensionTick;
     private KeyPair serverKeyPair;
+    @Setter
+    @Getter
     private String serverOwner;
+    @Setter
+    @Getter
     private String folderName;
+    @Getter
+    @Setter
     private String worldName;
+    @Setter
+    @Getter
     private boolean isDemo;
     private boolean enableBonusChest;
     private boolean worldIsBeingDeleted;
+    @Getter
     private String resourcePackUrl = "";
+    @Getter
     private String resourcePackHash = "";
     private boolean serverIsRunning;
     private long timeOfLastWarning;
     private String userMessage;
-    private boolean startProfiling;
     private boolean isGamemodeForced;
     private final YggdrasilAuthenticationService authService;
     private final MinecraftSessionService sessionService;
@@ -265,18 +288,18 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
             {
                 if (this.isDemo())
                 {
-                    this.worldServers[i] = (WorldServer)(new DemoWorldServer(this, isavehandler, worldinfo, j, this.theProfiler)).init();
+                    this.worldServers[i] = (WorldServer)(new DemoWorldServer(this, isavehandler, worldinfo, j)).init();
                 }
                 else
                 {
-                    this.worldServers[i] = (WorldServer)(new WorldServer(this, isavehandler, worldinfo, j, this.theProfiler)).init();
+                    this.worldServers[i] = (WorldServer)(new WorldServer(this, isavehandler, worldinfo, j)).init();
                 }
 
                 this.worldServers[i].initialize(worldsettings);
             }
             else
             {
-                this.worldServers[i] = (WorldServer)(new WorldServerMulti(this, isavehandler, j, this.worldServers[0], this.theProfiler)).init();
+                this.worldServers[i] = (WorldServer)(new WorldServerMulti(this, isavehandler, j, this.worldServers[0])).init();
             }
 
             this.worldServers[i].addWorldAccess(new WorldManager(this, this.worldServers[i]));
@@ -373,7 +396,7 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
                 {
                     if (!dontLog)
                     {
-                        logger.info("Saving chunks for level \'" + worldserver.getWorldInfo().getWorldName() + "\'/" + worldserver.provider.getDimensionName());
+                        logger.info("Saving chunks for level '" + worldserver.getWorldInfo().getWorldName() + "'/" + worldserver.provider.getDimensionName());
                     }
 
                     try
@@ -412,9 +435,7 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
                 logger.info("Saving worlds");
                 this.saveAllWorlds(false);
 
-                for (int i = 0; i < this.worldServers.length; ++i)
-                {
-                    WorldServer worldserver = this.worldServers[i];
+                for (WorldServer worldserver : this.worldServers) {
                     worldserver.flush();
                 }
             }
@@ -424,11 +445,6 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
                 this.usageSnooper.stopSnooper();
             }
         }
-    }
-
-    public boolean isServerRunning()
-    {
-        return this.serverRunning;
     }
 
     public void initiateShutdown()
@@ -460,7 +476,7 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
 
                     if (j > 2000L && this.currentTime - this.timeOfLastWarning >= 15000L)
                     {
-                        logger.warn("Can\'t keep up! Did the system time change, or is the server overloaded? Running {}ms behind, skipping {} tick(s)", new Object[] {Long.valueOf(j), Long.valueOf(j / 50L)});
+                        logger.warn("Can't keep up! Did the system time change, or is the server overloaded? Running {}ms behind, skipping {} tick(s)", new Object[] {Long.valueOf(j), Long.valueOf(j / 50L)});
                         j = 2000L;
                         this.timeOfLastWarning = this.currentTime;
                     }
@@ -494,13 +510,13 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
             }
             else
             {
-                this.finalTick((CrashReport)null);
+                this.finalTick(null);
             }
         }
         catch (Throwable throwable1)
         {
             logger.error("Encountered an unexpected exception", throwable1);
-            CrashReport crashreport = null;
+            CrashReport crashreport;
 
             if (throwable1 instanceof ReportedException)
             {
@@ -561,7 +577,7 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
             }
             catch (Exception exception)
             {
-                logger.error((String)"Couldn\'t load server icon", (Throwable)exception);
+                logger.error("Couldn\'t load server icon", exception);
             }
             finally
             {
@@ -588,14 +604,6 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
         long i = System.nanoTime();
         ++this.tickCounter;
 
-        if (this.startProfiling)
-        {
-            this.startProfiling = false;
-            this.theProfiler.profilingEnabled = true;
-            this.theProfiler.clearProfiling();
-        }
-
-        this.theProfiler.startSection("root");
         this.updateTimeLightAndEntities();
 
         if (i - this.nanoTimeSinceStatusRefresh >= 5000000000L)
@@ -607,7 +615,7 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
 
             for (int k = 0; k < agameprofile.length; ++k)
             {
-                agameprofile[k] = ((EntityPlayerMP)this.serverConfigManager.getPlayerList().get(j + k)).getGameProfile();
+                agameprofile[k] = this.serverConfigManager.getPlayerList().get(j + k).getGameProfile();
             }
 
             Collections.shuffle(Arrays.asList(agameprofile));
@@ -616,16 +624,11 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
 
         if (this.tickCounter % 900 == 0)
         {
-            this.theProfiler.startSection("save");
             this.serverConfigManager.saveAllPlayerData();
             this.saveAllWorlds(true);
-            this.theProfiler.endSection();
         }
 
-        this.theProfiler.startSection("tallying");
         this.tickTimeArray[this.tickCounter % 100] = System.nanoTime() - i;
-        this.theProfiler.endSection();
-        this.theProfiler.startSection("snooper");
 
         if (!this.usageSnooper.isSnooperRunning() && this.tickCounter > 100)
         {
@@ -636,15 +639,10 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
         {
             this.usageSnooper.addMemoryStatsToSnooper();
         }
-
-        this.theProfiler.endSection();
-        this.theProfiler.endSection();
     }
 
     public void updateTimeLightAndEntities()
     {
-        this.theProfiler.startSection("jobs");
-
         synchronized (this.futureTaskQueue)
         {
             while (!this.futureTaskQueue.isEmpty())
@@ -653,7 +651,6 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
             }
         }
 
-        this.theProfiler.endStartSection("levels");
 
         for (int j = 0; j < this.worldServers.length; ++j)
         {
@@ -662,16 +659,11 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
             if (j == 0 || this.getAllowNether())
             {
                 WorldServer worldserver = this.worldServers[j];
-                this.theProfiler.startSection(worldserver.getWorldInfo().getWorldName());
 
                 if (this.tickCounter % 20 == 0)
                 {
-                    this.theProfiler.startSection("timeSync");
                     this.serverConfigManager.sendPacketToAllPlayersInDimension(new S03PacketTimeUpdate(worldserver.getTotalWorldTime(), worldserver.getWorldTime(), worldserver.getGameRules().getBoolean("doDaylightCycle")), worldserver.provider.getDimensionId());
-                    this.theProfiler.endSection();
                 }
-
-                this.theProfiler.startSection("tick");
 
                 try
                 {
@@ -695,28 +687,18 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
                     throw new ReportedException(crashreport1);
                 }
 
-                this.theProfiler.endSection();
-                this.theProfiler.startSection("tracker");
                 worldserver.getEntityTracker().updateTrackedEntities();
-                this.theProfiler.endSection();
-                this.theProfiler.endSection();
             }
 
             this.timeOfLastDimensionTick[j][this.tickCounter % 100] = System.nanoTime() - i;
         }
 
-        this.theProfiler.endStartSection("connection");
         this.getNetworkSystem().networkTick();
-        this.theProfiler.endStartSection("players");
         this.serverConfigManager.onTick();
-        this.theProfiler.endStartSection("tickables");
 
-        for (int k = 0; k < this.playersOnline.size(); ++k)
-        {
-            ((ITickable)this.playersOnline.get(k)).update();
+        for (ITickable iTickable : this.playersOnline) {
+            iTickable.update();
         }
-
-        this.theProfiler.endSection();
     }
 
     public boolean getAllowNether()
@@ -777,13 +759,7 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
 
     public CrashReport addServerInfoToCrashReport(CrashReport report)
     {
-        report.getCategory().addCrashSectionCallable("Profiler Position", new Callable<String>()
-        {
-            public String call() throws Exception
-            {
-                return MinecraftServer.this.theProfiler.profilingEnabled ? MinecraftServer.this.theProfiler.getNameOfLastSection() : "N/A (disabled)";
-            }
-        });
+        report.getCategory().addCrashSectionCallable("Profiler Position", () -> "N/A (disabled)");
 
         if (this.serverConfigManager != null)
         {
@@ -868,49 +844,14 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
         return true;
     }
 
-    public ICommandManager getCommandManager()
-    {
-        return this.commandManager;
-    }
-
     public KeyPair getKeyPair()
     {
         return this.serverKeyPair;
     }
 
-    public String getServerOwner()
-    {
-        return this.serverOwner;
-    }
-
-    public void setServerOwner(String owner)
-    {
-        this.serverOwner = owner;
-    }
-
     public boolean isSinglePlayer()
     {
         return this.serverOwner != null;
-    }
-
-    public String getFolderName()
-    {
-        return this.folderName;
-    }
-
-    public void setFolderName(String name)
-    {
-        this.folderName = name;
-    }
-
-    public void setWorldName(String p_71246_1_)
-    {
-        this.worldName = p_71246_1_;
-    }
-
-    public String getWorldName()
-    {
-        return this.worldName;
     }
 
     public void setKeyPair(KeyPair keyPair)
@@ -920,24 +861,15 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
 
     public void setDifficultyForAllWorlds(EnumDifficulty difficulty)
     {
-        for (int i = 0; i < this.worldServers.length; ++i)
-        {
-            World world = this.worldServers[i];
-
-            if (world != null)
-            {
-                if (world.getWorldInfo().isHardcoreModeEnabled())
-                {
+        for (World world : this.worldServers) {
+            if (world != null) {
+                if (world.getWorldInfo().isHardcoreModeEnabled()) {
                     world.getWorldInfo().setDifficulty(EnumDifficulty.HARD);
                     world.setAllowedSpawnTypes(true, true);
-                }
-                else if (this.isSinglePlayer())
-                {
+                } else if (this.isSinglePlayer()) {
                     world.getWorldInfo().setDifficulty(difficulty);
                     world.setAllowedSpawnTypes(world.getDifficulty() != EnumDifficulty.PEACEFUL, true);
-                }
-                else
-                {
+                } else {
                     world.getWorldInfo().setDifficulty(difficulty);
                     world.setAllowedSpawnTypes(this.allowSpawnMonsters(), this.canSpawnAnimals);
                 }
@@ -948,16 +880,6 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
     protected boolean allowSpawnMonsters()
     {
         return true;
-    }
-
-    public boolean isDemo()
-    {
-        return this.isDemo;
-    }
-
-    public void setDemo(boolean demo)
-    {
-        this.isDemo = demo;
     }
 
     public void canCreateBonusChest(boolean enable)
@@ -975,28 +897,14 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
         this.worldIsBeingDeleted = true;
         this.getActiveAnvilConverter().flushCache();
 
-        for (int i = 0; i < this.worldServers.length; ++i)
-        {
-            WorldServer worldserver = this.worldServers[i];
-
-            if (worldserver != null)
-            {
+        for (WorldServer worldserver : this.worldServers) {
+            if (worldserver != null) {
                 worldserver.flush();
             }
         }
 
         this.getActiveAnvilConverter().deleteWorldDirectory(this.worldServers[0].getSaveHandler().getWorldDirectoryName());
         this.initiateShutdown();
-    }
-
-    public String getResourcePackUrl()
-    {
-        return this.resourcePackUrl;
-    }
-
-    public String getResourcePackHash()
-    {
-        return this.resourcePackHash;
     }
 
     public void setResourcePack(String url, String hash)
@@ -1007,20 +915,20 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
 
     public void addServerStatsToSnooper(PlayerUsageSnooper playerSnooper)
     {
-        playerSnooper.addClientStat("whitelist_enabled", Boolean.valueOf(false));
-        playerSnooper.addClientStat("whitelist_count", Integer.valueOf(0));
+        playerSnooper.addClientStat("whitelist_enabled", Boolean.FALSE);
+        playerSnooper.addClientStat("whitelist_count", 0);
 
         if (this.serverConfigManager != null)
         {
-            playerSnooper.addClientStat("players_current", Integer.valueOf(this.getCurrentPlayerCount()));
-            playerSnooper.addClientStat("players_max", Integer.valueOf(this.getMaxPlayers()));
-            playerSnooper.addClientStat("players_seen", Integer.valueOf(this.serverConfigManager.getAvailablePlayerDat().length));
+            playerSnooper.addClientStat("players_current", this.getCurrentPlayerCount());
+            playerSnooper.addClientStat("players_max", this.getMaxPlayers());
+            playerSnooper.addClientStat("players_seen", this.serverConfigManager.getAvailablePlayerDat().length);
         }
 
-        playerSnooper.addClientStat("uses_auth", Boolean.valueOf(this.onlineMode));
+        playerSnooper.addClientStat("uses_auth", this.onlineMode);
         playerSnooper.addClientStat("gui_state", this.getGuiEnabled() ? "enabled" : "disabled");
-        playerSnooper.addClientStat("run_time", Long.valueOf((getCurrentTimeMillis() - playerSnooper.getMinecraftStartTimeMillis()) / 60L * 1000L));
-        playerSnooper.addClientStat("avg_tick_ms", Integer.valueOf((int)(MathHelper.average(this.tickTimeArray) * 1.0E-6D)));
+        playerSnooper.addClientStat("run_time", (getCurrentTimeMillis() - playerSnooper.getMinecraftStartTimeMillis()) / 60L * 1000L);
+        playerSnooper.addClientStat("avg_tick_ms", (int) (MathHelper.average(this.tickTimeArray) * 1.0E-6D));
         int i = 0;
 
         if (this.worldServers != null)
@@ -1031,28 +939,28 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
                 {
                     WorldServer worldserver = this.worldServers[j];
                     WorldInfo worldinfo = worldserver.getWorldInfo();
-                    playerSnooper.addClientStat("world[" + i + "][dimension]", Integer.valueOf(worldserver.provider.getDimensionId()));
+                    playerSnooper.addClientStat("world[" + i + "][dimension]", worldserver.provider.getDimensionId());
                     playerSnooper.addClientStat("world[" + i + "][mode]", worldinfo.getGameType());
                     playerSnooper.addClientStat("world[" + i + "][difficulty]", worldserver.getDifficulty());
-                    playerSnooper.addClientStat("world[" + i + "][hardcore]", Boolean.valueOf(worldinfo.isHardcoreModeEnabled()));
+                    playerSnooper.addClientStat("world[" + i + "][hardcore]", worldinfo.isHardcoreModeEnabled());
                     playerSnooper.addClientStat("world[" + i + "][generator_name]", worldinfo.getTerrainType().getWorldTypeName());
-                    playerSnooper.addClientStat("world[" + i + "][generator_version]", Integer.valueOf(worldinfo.getTerrainType().getGeneratorVersion()));
-                    playerSnooper.addClientStat("world[" + i + "][height]", Integer.valueOf(this.buildLimit));
-                    playerSnooper.addClientStat("world[" + i + "][chunks_loaded]", Integer.valueOf(worldserver.getChunkProvider().getLoadedChunkCount()));
+                    playerSnooper.addClientStat("world[" + i + "][generator_version]", worldinfo.getTerrainType().getGeneratorVersion());
+                    playerSnooper.addClientStat("world[" + i + "][height]", this.buildLimit);
+                    playerSnooper.addClientStat("world[" + i + "][chunks_loaded]", worldserver.getChunkProvider().getLoadedChunkCount());
                     ++i;
                 }
             }
         }
 
-        playerSnooper.addClientStat("worlds", Integer.valueOf(i));
+        playerSnooper.addClientStat("worlds", i);
     }
 
     public void addServerTypeToSnooper(PlayerUsageSnooper playerSnooper)
     {
-        playerSnooper.addStatToSnooper("singleplayer", Boolean.valueOf(this.isSinglePlayer()));
+        playerSnooper.addStatToSnooper("singleplayer", this.isSinglePlayer());
         playerSnooper.addStatToSnooper("server_brand", this.getServerModName());
         playerSnooper.addStatToSnooper("gui_supported", GraphicsEnvironment.isHeadless() ? "headless" : "supported");
-        playerSnooper.addStatToSnooper("dedicated", Boolean.valueOf(this.isDedicatedServer()));
+        playerSnooper.addStatToSnooper("dedicated", this.isDedicatedServer());
     }
 
     public boolean isSnooperEnabled()
@@ -1067,19 +975,9 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
         return this.onlineMode;
     }
 
-    public void setOnlineMode(boolean online)
-    {
-        this.onlineMode = online;
-    }
-
     public boolean getCanSpawnAnimals()
     {
         return this.canSpawnAnimals;
-    }
-
-    public void setCanSpawnAnimals(boolean spawnAnimals)
-    {
-        this.canSpawnAnimals = spawnAnimals;
     }
 
     public boolean getCanSpawnNPCs()
@@ -1088,11 +986,6 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
     }
 
     public abstract boolean shouldUseNativeTransport();
-
-    public void setCanSpawnNPCs(boolean spawnNpcs)
-    {
-        this.canSpawnNPCs = spawnNpcs;
-    }
 
     public boolean isPVPEnabled()
     {
@@ -1109,11 +1002,6 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
         return this.allowFlight;
     }
 
-    public void setAllowFlight(boolean allow)
-    {
-        this.allowFlight = allow;
-    }
-
     public abstract boolean isCommandBlockEnabled();
 
     public String getMOTD()
@@ -1124,21 +1012,6 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
     public void setMOTD(String motdIn)
     {
         this.motd = motdIn;
-    }
-
-    public int getBuildLimit()
-    {
-        return this.buildLimit;
-    }
-
-    public void setBuildLimit(int maxBuildHeight)
-    {
-        this.buildLimit = maxBuildHeight;
-    }
-
-    public boolean isServerStopped()
-    {
-        return this.serverStopped;
     }
 
     public ServerConfigurationManager getConfigurationManager()
@@ -1159,11 +1032,6 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
         }
     }
 
-    public NetworkSystem getNetworkSystem()
-    {
-        return this.networkSystem;
-    }
-
     public boolean serverIsInRunLoop()
     {
         return this.serverIsRunning;
@@ -1175,16 +1043,6 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
     }
 
     public abstract String shareToLAN(WorldSettings.GameType type, boolean allowCheats);
-
-    public int getTickCounter()
-    {
-        return this.tickCounter;
-    }
-
-    public void enableProfiling()
-    {
-        this.startProfiling = true;
-    }
 
     public PlayerUsageSnooper getPlayerUsageSnooper()
     {
@@ -1226,19 +1084,9 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
         return this.isGamemodeForced;
     }
 
-    public Proxy getServerProxy()
-    {
-        return this.serverProxy;
-    }
-
     public static long getCurrentTimeMillis()
     {
         return System.currentTimeMillis();
-    }
-
-    public int getMaxPlayerIdleMinutes()
-    {
-        return this.maxPlayerIdleMinutes;
     }
 
     public void setPlayerIdleTimeout(int idleTimeout)
@@ -1331,7 +1179,7 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
         {
             try
             {
-                return Futures.<V>immediateFuture(callable.call());
+                return Futures.immediateFuture(callable.call());
             }
             catch (Exception exception)
             {
@@ -1343,7 +1191,7 @@ public abstract class MinecraftServer implements Runnable, ICommandSender, IThre
     public ListenableFuture<Object> addScheduledTask(Runnable runnableToSchedule)
     {
         Validate.notNull(runnableToSchedule);
-        return this.<Object>callFromMainThread(Executors.callable(runnableToSchedule));
+        return this.callFromMainThread(Executors.callable(runnableToSchedule));
     }
 
     public boolean isCallingFromMinecraftThread()

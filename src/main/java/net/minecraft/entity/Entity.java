@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+
+import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFence;
 import net.minecraft.block.BlockFenceGate;
@@ -54,6 +57,8 @@ public abstract class Entity implements ICommandSender
 {
     private static final AxisAlignedBB ZERO_AABB = new AxisAlignedBB(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
     private static int nextEntityID;
+    @Setter
+    @Getter
     private int entityId;
     public double renderDistanceWeight;
     public boolean preventEntitySpawning;
@@ -100,10 +105,12 @@ public abstract class Entity implements ICommandSender
     public int ticksExisted;
     public int fireResistance;
     private int fire;
+    @Getter
     protected boolean inWater;
     public int hurtResistantTime;
     protected boolean firstUpdate;
     protected boolean isImmuneToFire;
+    @Getter
     protected DataWatcher dataWatcher;
     private double entityRiderPitchDelta;
     private double entityRiderYawDelta;
@@ -122,20 +129,11 @@ public abstract class Entity implements ICommandSender
     public int dimension;
     protected BlockPos lastPortalPos;
     protected Vec3 lastPortalVec;
+    @Getter
     protected EnumFacing teleportDirection;
     private boolean invulnerable;
     protected UUID entityUniqueID;
     private final CommandResultStats cmdResultStats;
-
-    public int getEntityId()
-    {
-        return this.entityId;
-    }
-
-    public void setEntityId(int id)
-    {
-        this.entityId = id;
-    }
 
     public void onKillCommand()
     {
@@ -164,24 +162,19 @@ public abstract class Entity implements ICommandSender
         }
 
         this.dataWatcher = new DataWatcher(this);
-        this.dataWatcher.addObject(0, Byte.valueOf((byte)0));
-        this.dataWatcher.addObject(1, Short.valueOf((short)300));
-        this.dataWatcher.addObject(3, Byte.valueOf((byte)0));
+        this.dataWatcher.addObject(0, (byte) 0);
+        this.dataWatcher.addObject(1, (short) 300);
+        this.dataWatcher.addObject(3, (byte) 0);
         this.dataWatcher.addObject(2, "");
-        this.dataWatcher.addObject(4, Byte.valueOf((byte)0));
+        this.dataWatcher.addObject(4, (byte) 0);
         this.entityInit();
     }
 
     protected abstract void entityInit();
 
-    public DataWatcher getDataWatcher()
-    {
-        return this.dataWatcher;
-    }
-
     public boolean equals(Object p_equals_1_)
     {
-        return p_equals_1_ instanceof Entity ? ((Entity)p_equals_1_).entityId == this.entityId : false;
+        return p_equals_1_ instanceof Entity && ((Entity) p_equals_1_).entityId == this.entityId;
     }
 
     public int hashCode()
@@ -226,7 +219,7 @@ public abstract class Entity implements ICommandSender
 
             if (this.width > f && !this.firstUpdate && !this.worldObj.isRemote)
             {
-                this.moveEntity((double)(f - this.width), 0.0D, (double)(f - this.width));
+                this.moveEntity(f - this.width, 0.0D, f - this.width);
             }
         }
     }
@@ -265,8 +258,6 @@ public abstract class Entity implements ICommandSender
 
     public void onEntityUpdate()
     {
-        this.worldObj.theProfiler.startSection("entityBaseTick");
-
         if (this.ridingEntity != null && this.ridingEntity.isDead)
         {
             this.ridingEntity = null;
@@ -281,7 +272,6 @@ public abstract class Entity implements ICommandSender
 
         if (!this.worldObj.isRemote && this.worldObj instanceof WorldServer)
         {
-            this.worldObj.theProfiler.startSection("portal");
             MinecraftServer minecraftserver = ((WorldServer)this.worldObj).getMinecraftServer();
             int i = this.getMaxInPortalTime();
 
@@ -327,8 +317,6 @@ public abstract class Entity implements ICommandSender
             {
                 --this.timeUntilPortal;
             }
-
-            this.worldObj.theProfiler.endSection();
         }
 
         this.spawnRunningParticles();
@@ -377,7 +365,6 @@ public abstract class Entity implements ICommandSender
         }
 
         this.firstUpdate = false;
-        this.worldObj.theProfiler.endSection();
     }
 
     public int getMaxInPortalTime()
@@ -435,7 +422,6 @@ public abstract class Entity implements ICommandSender
         }
         else
         {
-            this.worldObj.theProfiler.startSection("move");
             double d0 = this.posX;
             double d1 = this.posY;
             double d2 = this.posZ;
@@ -569,7 +555,7 @@ public abstract class Entity implements ICommandSender
                 double d8 = z;
                 AxisAlignedBB axisalignedbb3 = this.getEntityBoundingBox();
                 this.setEntityBoundingBox(axisalignedbb);
-                y = (double)this.stepHeight;
+                y = this.stepHeight;
                 List<AxisAlignedBB> list = this.worldObj.getCollidingBoundingBoxes(this, this.getEntityBoundingBox().addCoord(d3, y, d5));
                 AxisAlignedBB axisalignedbb4 = this.getEntityBoundingBox();
                 AxisAlignedBB axisalignedbb5 = axisalignedbb4.addCoord(d3, 0.0D, d5);
@@ -656,8 +642,6 @@ public abstract class Entity implements ICommandSender
                 }
             }
 
-            this.worldObj.theProfiler.endSection();
-            this.worldObj.theProfiler.startSection("rest");
             this.resetPositionToBB();
             this.isCollidedHorizontally = d3 != x || d5 != z;
             this.isCollidedVertically = d4 != y;
@@ -774,8 +758,6 @@ public abstract class Entity implements ICommandSender
                 this.playSound("random.fizz", 0.7F, 1.6F + (this.rand.nextFloat() - this.rand.nextFloat()) * 0.4F);
                 this.fire = -this.fireResistance;
             }
-
-            this.worldObj.theProfiler.endSection();
         }
     }
 
@@ -915,11 +897,6 @@ public abstract class Entity implements ICommandSender
     public boolean isWet()
     {
         return this.inWater || this.worldObj.isRainingAt(new BlockPos(this.posX, this.posY, this.posZ)) || this.worldObj.isRainingAt(new BlockPos(this.posX, this.posY + (double)this.height, this.posZ));
-    }
-
-    public boolean isInWater()
-    {
-        return this.inWater;
     }
 
     public boolean handleWaterMovement()
@@ -1347,7 +1324,7 @@ public abstract class Entity implements ICommandSender
             tagCompund.setLong("UUIDMost", this.getUniqueID().getMostSignificantBits());
             tagCompund.setLong("UUIDLeast", this.getUniqueID().getLeastSignificantBits());
 
-            if (this.getCustomNameTag() != null && this.getCustomNameTag().length() > 0)
+            if (this.getCustomNameTag() != null && !this.getCustomNameTag().isEmpty())
             {
                 tagCompund.setString("CustomName", this.getCustomNameTag());
                 tagCompund.setBoolean("CustomNameVisible", this.getAlwaysRenderNameTag());
@@ -2047,7 +2024,6 @@ public abstract class Entity implements ICommandSender
     {
         if (!this.worldObj.isRemote && !this.isDead)
         {
-            this.worldObj.theProfiler.startSection("changeDimension");
             MinecraftServer minecraftserver = MinecraftServer.getServer();
             int i = this.dimension;
             WorldServer worldserver = minecraftserver.worldServerForDimension(i);
@@ -2062,9 +2038,7 @@ public abstract class Entity implements ICommandSender
 
             this.worldObj.removeEntity(this);
             this.isDead = false;
-            this.worldObj.theProfiler.startSection("reposition");
             minecraftserver.getConfigurationManager().transferEntityToWorld(this, i, worldserver, worldserver1);
-            this.worldObj.theProfiler.endStartSection("reloading");
             Entity entity = EntityList.createEntityByName(EntityList.getEntityString(this), worldserver1);
 
             if (entity != null)
@@ -2081,10 +2055,8 @@ public abstract class Entity implements ICommandSender
             }
 
             this.isDead = true;
-            this.worldObj.theProfiler.endSection();
             worldserver.resetUpdateEntityTick();
             worldserver1.resetUpdateEntityTick();
-            this.worldObj.theProfiler.endSection();
         }
     }
 
@@ -2108,11 +2080,6 @@ public abstract class Entity implements ICommandSender
         return this.lastPortalVec;
     }
 
-    public EnumFacing getTeleportDirection()
-    {
-        return this.teleportDirection;
-    }
-
     public boolean doesEntityNotTriggerPressurePlate()
     {
         return false;
@@ -2120,38 +2087,14 @@ public abstract class Entity implements ICommandSender
 
     public void addEntityCrashInfo(CrashReportCategory category)
     {
-        category.addCrashSectionCallable("Entity Type", new Callable<String>()
-        {
-            public String call() throws Exception
-            {
-                return EntityList.getEntityString(Entity.this) + " (" + Entity.this.getClass().getCanonicalName() + ")";
-            }
-        });
-        category.addCrashSection("Entity ID", Integer.valueOf(this.entityId));
-        category.addCrashSectionCallable("Entity Name", new Callable<String>()
-        {
-            public String call() throws Exception
-            {
-                return Entity.this.getName();
-            }
-        });
-        category.addCrashSection("Entity\'s Exact location", String.format("%.2f, %.2f, %.2f", new Object[] {Double.valueOf(this.posX), Double.valueOf(this.posY), Double.valueOf(this.posZ)}));
-        category.addCrashSection("Entity\'s Block location", CrashReportCategory.getCoordinateInfo((double)MathHelper.floor_double(this.posX), (double)MathHelper.floor_double(this.posY), (double)MathHelper.floor_double(this.posZ)));
-        category.addCrashSection("Entity\'s Momentum", String.format("%.2f, %.2f, %.2f", new Object[] {Double.valueOf(this.motionX), Double.valueOf(this.motionY), Double.valueOf(this.motionZ)}));
-        category.addCrashSectionCallable("Entity\'s Rider", new Callable<String>()
-        {
-            public String call() throws Exception
-            {
-                return Entity.this.riddenByEntity.toString();
-            }
-        });
-        category.addCrashSectionCallable("Entity\'s Vehicle", new Callable<String>()
-        {
-            public String call() throws Exception
-            {
-                return Entity.this.ridingEntity.toString();
-            }
-        });
+        category.addCrashSectionCallable("Entity Type", () -> EntityList.getEntityString(Entity.this) + " (" + Entity.this.getClass().getCanonicalName() + ")");
+        category.addCrashSection("Entity ID", this.entityId);
+        category.addCrashSectionCallable("Entity Name", Entity.this::getName);
+        category.addCrashSection("Entity\'s Exact location", String.format("%.2f, %.2f, %.2f", this.posX, this.posY, this.posZ));
+        category.addCrashSection("Entity\'s Block location", CrashReportCategory.getCoordinateInfo(MathHelper.floor_double(this.posX), MathHelper.floor_double(this.posY), (double)MathHelper.floor_double(this.posZ)));
+        category.addCrashSection("Entity\'s Momentum", String.format("%.2f, %.2f, %.2f", this.motionX, this.motionY, this.motionZ));
+        category.addCrashSectionCallable("Entity\'s Rider", () -> Entity.this.riddenByEntity.toString());
+        category.addCrashSectionCallable("Entity\'s Vehicle", () -> Entity.this.ridingEntity.toString());
     }
 
     public boolean canRenderOnFire()
@@ -2189,12 +2132,12 @@ public abstract class Entity implements ICommandSender
 
     public boolean hasCustomName()
     {
-        return this.dataWatcher.getWatchableObjectString(2).length() > 0;
+        return !this.dataWatcher.getWatchableObjectString(2).isEmpty();
     }
 
     public void setAlwaysRenderNameTag(boolean alwaysRenderNameTag)
     {
-        this.dataWatcher.updateObject(3, Byte.valueOf((byte)(alwaysRenderNameTag ? 1 : 0)));
+        this.dataWatcher.updateObject(3, (byte) (alwaysRenderNameTag ? 1 : 0));
     }
 
     public boolean getAlwaysRenderNameTag()

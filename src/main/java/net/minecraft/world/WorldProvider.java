@@ -1,5 +1,6 @@
 package net.minecraft.world;
 
+import lombok.Getter;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.MathHelper;
@@ -23,7 +24,9 @@ public abstract class WorldProvider
     protected WorldChunkManager worldChunkMgr;
     protected boolean isHellWorld;
     protected boolean hasNoSky;
+    @Getter
     protected final float[] lightBrightnessTable = new float[16];
+    @Getter
     protected int dimensionId;
     private final float[] colorsSunriseSunset = new float[4];
 
@@ -68,7 +71,7 @@ public abstract class WorldProvider
 
     public IChunkProvider createChunkGenerator()
     {
-        return (IChunkProvider)(this.terrainType == WorldType.FLAT ? new ChunkProviderFlat(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.generatorSettings) : (this.terrainType == WorldType.DEBUG_WORLD ? new ChunkProviderDebug(this.worldObj) : (this.terrainType == WorldType.CUSTOMIZED ? new ChunkProviderGenerate(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.generatorSettings) : new ChunkProviderGenerate(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.generatorSettings))));
+        return this.terrainType == WorldType.FLAT ? new ChunkProviderFlat(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.generatorSettings) : (this.terrainType == WorldType.DEBUG_WORLD ? new ChunkProviderDebug(this.worldObj) : (this.terrainType == WorldType.CUSTOMIZED ? new ChunkProviderGenerate(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.generatorSettings) : new ChunkProviderGenerate(this.worldObj, this.worldObj.getSeed(), this.worldObj.getWorldInfo().isMapFeaturesEnabled(), this.generatorSettings)));
     }
 
     public boolean canCoordinateBeSpawn(int x, int z)
@@ -92,7 +95,6 @@ public abstract class WorldProvider
         }
 
         f = 1.0F - (float)((Math.cos((double)f * Math.PI) + 1.0D) / 2.0D);
-        f = f + (f - f) / 3.0F;
         return f;
     }
 
@@ -149,7 +151,7 @@ public abstract class WorldProvider
 
     public static WorldProvider getProviderForDimension(int dimension)
     {
-        return (WorldProvider)(dimension == -1 ? new WorldProviderHell() : (dimension == 0 ? new WorldProviderSurface() : (dimension == 1 ? new WorldProviderEnd() : null)));
+        return dimension == -1 ? new WorldProviderHell() : (dimension == 0 ? new WorldProviderSurface() : (dimension == 1 ? new WorldProviderEnd() : null));
     }
 
     public float getCloudHeight()
@@ -199,16 +201,6 @@ public abstract class WorldProvider
     public boolean getHasNoSky()
     {
         return this.hasNoSky;
-    }
-
-    public float[] getLightBrightnessTable()
-    {
-        return this.lightBrightnessTable;
-    }
-
-    public int getDimensionId()
-    {
-        return this.dimensionId;
     }
 
     public WorldBorder getWorldBorder()

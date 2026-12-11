@@ -137,7 +137,6 @@ import net.minecraft.network.login.client.C00PacketLoginStart;
 import net.minecraft.network.play.client.C16PacketClientStatus;
 import net.minecraft.profiler.IPlayerUsage;
 import net.minecraft.profiler.PlayerUsageSnooper;
-import net.minecraft.profiler.Profiler;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.stats.AchievementList;
@@ -257,7 +256,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
     private final boolean isDemo;
     private NetworkManager myNetworkManager;
     private boolean integratedServerIsRunning;
-    public final Profiler mcProfiler = new Profiler();
     private long debugCrashKeyPressTime = -1L;
     private IReloadableResourceManager mcResourceManager;
     private final IMetadataSerializer metadataSerializer_ = new IMetadataSerializer();
@@ -287,7 +285,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
     long debugUpdateTime = getSystemTime();
     int fpsCounter;
     long prevFrameTime = -1L;
-    private String debugProfilerName = "root";
 
     public Minecraft(GameConfiguration gameConfig)
     {
@@ -372,7 +369,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             {
                 this.addGraphicsAndWorldToCrashReport(reportedexception.getCrashReport());
                 this.freeMemory();
-                logger.fatal((String)"Reported exception thrown!", (Throwable)reportedexception);
+                logger.fatal("Reported exception thrown!", reportedexception);
                 this.displayCrashReport(reportedexception.getCrashReport());
                 break;
             }
@@ -440,18 +437,14 @@ public class Minecraft implements IThreadListener, IPlayerUsage
         this.mcResourceManager.registerReloadListener(this.standardGalacticFontRenderer);
         this.mcResourceManager.registerReloadListener(new GrassColorReloadListener());
         this.mcResourceManager.registerReloadListener(new FoliageColorReloadListener());
-        AchievementList.openInventory.setStatStringFormatter(new IStatStringFormat()
-        {
-            public String formatString(String str)
+        AchievementList.openInventory.setStatStringFormatter(str -> {
+            try
             {
-                try
-                {
-                    return String.format(str, new Object[] {GameSettings.getKeyDisplayString(Minecraft.this.gameSettings.keyBindInventory.getKeyCode())});
-                }
-                catch (Exception exception)
-                {
-                    return "Error: " + exception.getLocalizedMessage();
-                }
+                return String.format(str, GameSettings.getKeyDisplayString(Minecraft.this.gameSettings.keyBindInventory.getKeyCode()));
+            }
+            catch (Exception exception)
+            {
+                return "Error: " + exception.getLocalizedMessage();
             }
         });
         this.mouseHelper = new MouseHelper();
@@ -977,7 +970,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
         Juk.getInstance().eventManager.post(new GameLoopEvent());
 
         long i = System.nanoTime();
-        this.mcProfiler.startSection("root");
 
         if (Display.isCreated() && Display.isCloseRequested())
         {
@@ -995,8 +987,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             this.timer.updateTimer();
         }
 
-        this.mcProfiler.startSection("scheduledExecutables");
-
         synchronized (this.scheduledTasks)
         {
             while (!this.scheduledTasks.isEmpty())
@@ -1005,26 +995,19 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             }
         }
 
-        this.mcProfiler.endSection();
         long l = System.nanoTime();
-        this.mcProfiler.startSection("tick");
 
         for (int j = 0; j < this.timer.elapsedTicks; ++j)
         {
             this.runTick();
         }
 
-        this.mcProfiler.endStartSection("preRenderErrors");
         long i1 = System.nanoTime() - l;
         this.checkGLError("Pre render");
-        this.mcProfiler.endStartSection("sound");
         this.mcSoundHandler.setListener(this.thePlayer, this.timer.renderPartialTicks);
-        this.mcProfiler.endSection();
-        this.mcProfiler.startSection("render");
         GlStateManager.pushMatrix();
         GlStateManager.clear(16640);
         this.framebufferMc.bindFramebuffer(true);
-        this.mcProfiler.startSection("display");
         GlStateManager.enableTexture2D();
 
         if (this.thePlayer != null && this.thePlayer.isEntityInsideOpaqueBlock())
@@ -1032,30 +1015,17 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             this.gameSettings.thirdPersonView = 0;
         }
 
-        this.mcProfiler.endSection();
-
         if (!this.skipRenderWorld)
         {
-            this.mcProfiler.endStartSection("gameRenderer");
             this.entityRenderer.updateCameraAndRender(this.timer.renderPartialTicks, i);
-            this.mcProfiler.endSection();
         }
-
-        this.mcProfiler.endSection();
 
         if (this.gameSettings.showDebugInfo && this.gameSettings.showDebugProfilerChart && !this.gameSettings.hideGUI)
         {
-            if (!this.mcProfiler.profilingEnabled)
-            {
-                this.mcProfiler.clearProfiling();
-            }
 
-            this.mcProfiler.profilingEnabled = true;
-            this.displayDebugInfo(i1);
         }
         else
         {
-            this.mcProfiler.profilingEnabled = false;
             this.prevFrameTime = System.nanoTime();
         }
 
@@ -1068,16 +1038,10 @@ public class Minecraft implements IThreadListener, IPlayerUsage
         GlStateManager.pushMatrix();
         this.entityRenderer.renderStreamIndicator(this.timer.renderPartialTicks);
         GlStateManager.popMatrix();
-        this.mcProfiler.startSection("root");
         this.updateDisplay();
         Thread.yield();
-        this.mcProfiler.startSection("stream");
-        this.mcProfiler.startSection("update");
         this.stream.func_152935_j();
-        this.mcProfiler.endStartSection("submit");
         this.stream.func_152922_k();
-        this.mcProfiler.endSection();
-        this.mcProfiler.endSection();
         this.checkGLError("Post render");
         ++this.fpsCounter;
         this.isGamePaused = this.isSingleplayer() && this.currentScreen != null && this.currentScreen.doesGuiPauseGame() && !this.theIntegratedServer.getPublic();
@@ -1102,19 +1066,13 @@ public class Minecraft implements IThreadListener, IPlayerUsage
 
         if (this.isFramerateLimitBelowMax())
         {
-            this.mcProfiler.startSection("fpslimit_wait");
             Display.sync(this.getLimitFramerate());
-            this.mcProfiler.endSection();
         }
-
-        this.mcProfiler.endSection();
     }
 
     public void updateDisplay()
     {
-        this.mcProfiler.startSection("display_update");
         Display.update();
-        this.mcProfiler.endSection();
         this.checkWindowResize();
     }
 
@@ -1161,169 +1119,16 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             memoryReserve = new byte[0];
             this.renderGlobal.deleteAllDisplayLists();
         }
-        catch (Throwable var3)
-        {
-            ;
-        }
+        catch (Throwable ignored) {}
 
         try
         {
             System.gc();
-            this.loadWorld((WorldClient)null);
+            this.loadWorld(null);
         }
-        catch (Throwable var2)
-        {
-            ;
-        }
+        catch (Throwable ignored) {}
 
         System.gc();
-    }
-
-    private void updateDebugProfilerName(int keyCount)
-    {
-        List<Profiler.Result> list = this.mcProfiler.getProfilingData(this.debugProfilerName);
-
-        if (list != null && !list.isEmpty())
-        {
-            Profiler.Result profiler$result = (Profiler.Result)list.remove(0);
-
-            if (keyCount == 0)
-            {
-                if (profiler$result.field_76331_c.length() > 0)
-                {
-                    int i = this.debugProfilerName.lastIndexOf(".");
-
-                    if (i >= 0)
-                    {
-                        this.debugProfilerName = this.debugProfilerName.substring(0, i);
-                    }
-                }
-            }
-            else
-            {
-                --keyCount;
-
-                if (keyCount < list.size() && !((Profiler.Result)list.get(keyCount)).field_76331_c.equals("unspecified"))
-                {
-                    if (this.debugProfilerName.length() > 0)
-                    {
-                        this.debugProfilerName = this.debugProfilerName + ".";
-                    }
-
-                    this.debugProfilerName = this.debugProfilerName + ((Profiler.Result)list.get(keyCount)).field_76331_c;
-                }
-            }
-        }
-    }
-
-    private void displayDebugInfo(long elapsedTicksTime)
-    {
-        if (this.mcProfiler.profilingEnabled)
-        {
-            List<Profiler.Result> list = this.mcProfiler.getProfilingData(this.debugProfilerName);
-            Profiler.Result profiler$result = (Profiler.Result)list.remove(0);
-            GlStateManager.clear(256);
-            GlStateManager.matrixMode(5889);
-            GlStateManager.enableColorMaterial();
-            GlStateManager.loadIdentity();
-            GlStateManager.ortho(0.0D, (double)this.displayWidth, (double)this.displayHeight, 0.0D, 1000.0D, 3000.0D);
-            GlStateManager.matrixMode(5888);
-            GlStateManager.loadIdentity();
-            GlStateManager.translate(0.0F, 0.0F, -2000.0F);
-            GL11.glLineWidth(1.0F);
-            GlStateManager.disableTexture2D();
-            Tessellator tessellator = Tessellator.getInstance();
-            WorldRenderer worldrenderer = tessellator.getWorldRenderer();
-            int i = 160;
-            int j = this.displayWidth - i - 10;
-            int k = this.displayHeight - i * 2;
-            GlStateManager.enableBlend();
-            worldrenderer.begin(7, DefaultVertexFormats.POSITION_COLOR);
-            worldrenderer.pos((double)((float)j - (float)i * 1.1F), (double)((float)k - (float)i * 0.6F - 16.0F), 0.0D).color(200, 0, 0, 0).endVertex();
-            worldrenderer.pos((double)((float)j - (float)i * 1.1F), (double)(k + i * 2), 0.0D).color(200, 0, 0, 0).endVertex();
-            worldrenderer.pos((double)((float)j + (float)i * 1.1F), (double)(k + i * 2), 0.0D).color(200, 0, 0, 0).endVertex();
-            worldrenderer.pos((double)((float)j + (float)i * 1.1F), (double)((float)k - (float)i * 0.6F - 16.0F), 0.0D).color(200, 0, 0, 0).endVertex();
-            tessellator.draw();
-            GlStateManager.disableBlend();
-            double d0 = 0.0D;
-
-            for (int l = 0; l < list.size(); ++l)
-            {
-                Profiler.Result profiler$result1 = (Profiler.Result)list.get(l);
-                int i1 = MathHelper.floor_double(profiler$result1.field_76332_a / 4.0D) + 1;
-                worldrenderer.begin(6, DefaultVertexFormats.POSITION_COLOR);
-                int j1 = profiler$result1.getColor();
-                int k1 = j1 >> 16 & 255;
-                int l1 = j1 >> 8 & 255;
-                int i2 = j1 & 255;
-                worldrenderer.pos((double)j, (double)k, 0.0D).color(k1, l1, i2, 255).endVertex();
-
-                for (int j2 = i1; j2 >= 0; --j2)
-                {
-                    float f = (float)((d0 + profiler$result1.field_76332_a * (double)j2 / (double)i1) * Math.PI * 2.0D / 100.0D);
-                    float f1 = MathHelper.sin(f) * (float)i;
-                    float f2 = MathHelper.cos(f) * (float)i * 0.5F;
-                    worldrenderer.pos((double)((float)j + f1), (double)((float)k - f2), 0.0D).color(k1, l1, i2, 255).endVertex();
-                }
-
-                tessellator.draw();
-                worldrenderer.begin(5, DefaultVertexFormats.POSITION_COLOR);
-
-                for (int i3 = i1; i3 >= 0; --i3)
-                {
-                    float f3 = (float)((d0 + profiler$result1.field_76332_a * (double)i3 / (double)i1) * Math.PI * 2.0D / 100.0D);
-                    float f4 = MathHelper.sin(f3) * (float)i;
-                    float f5 = MathHelper.cos(f3) * (float)i * 0.5F;
-                    worldrenderer.pos((double)((float)j + f4), (double)((float)k - f5), 0.0D).color(k1 >> 1, l1 >> 1, i2 >> 1, 255).endVertex();
-                    worldrenderer.pos((double)((float)j + f4), (double)((float)k - f5 + 10.0F), 0.0D).color(k1 >> 1, l1 >> 1, i2 >> 1, 255).endVertex();
-                }
-
-                tessellator.draw();
-                d0 += profiler$result1.field_76332_a;
-            }
-
-            DecimalFormat decimalformat = new DecimalFormat("##0.00");
-            GlStateManager.enableTexture2D();
-            String s = "";
-
-            if (!profiler$result.field_76331_c.equals("unspecified"))
-            {
-                s = s + "[0] ";
-            }
-
-            if (profiler$result.field_76331_c.length() == 0)
-            {
-                s = s + "ROOT ";
-            }
-            else
-            {
-                s = s + profiler$result.field_76331_c + " ";
-            }
-
-            int l2 = 16777215;
-            this.fontRendererObj.drawStringWithShadow(s, (float)(j - i), (float)(k - i / 2 - 16), l2);
-            this.fontRendererObj.drawStringWithShadow(s = decimalformat.format(profiler$result.field_76330_b) + "%", (float)(j + i - this.fontRendererObj.getStringWidth(s)), (float)(k - i / 2 - 16), l2);
-
-            for (int k2 = 0; k2 < list.size(); ++k2)
-            {
-                Profiler.Result profiler$result2 = (Profiler.Result)list.get(k2);
-                String s1 = "";
-
-                if (profiler$result2.field_76331_c.equals("unspecified"))
-                {
-                    s1 = s1 + "[?] ";
-                }
-                else
-                {
-                    s1 = s1 + "[" + (k2 + 1) + "] ";
-                }
-
-                s1 = s1 + profiler$result2.field_76331_c;
-                this.fontRendererObj.drawStringWithShadow(s1, (float)(j - i), (float)(k + i / 2 + k2 * 8 + 20), profiler$result2.getColor());
-                this.fontRendererObj.drawStringWithShadow(s1 = decimalformat.format(profiler$result2.field_76332_a) + "%", (float)(j + i - 50 - this.fontRendererObj.getStringWidth(s1)), (float)(k + i / 2 + k2 * 8 + 20), profiler$result2.getColor());
-                this.fontRendererObj.drawStringWithShadow(s1 = decimalformat.format(profiler$result2.field_76330_b) + "%", (float)(j + i - this.fontRendererObj.getStringWidth(s1)), (float)(k + i / 2 + k2 * 8 + 20), profiler$result2.getColor());
-            }
-        }
     }
 
     public void shutdown()
@@ -1610,23 +1415,17 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             --this.rightClickDelayTimer;
         }
 
-        this.mcProfiler.startSection("gui");
-
         if (!this.isGamePaused)
         {
             this.ingameGUI.updateTick();
         }
 
-        this.mcProfiler.endSection();
         this.entityRenderer.getMouseOver(1.0F);
-        this.mcProfiler.startSection("gameMode");
 
         if (!this.isGamePaused && this.theWorld != null)
         {
             this.playerController.updateController();
         }
-
-        this.mcProfiler.endStartSection("textures");
 
         if (!this.isGamePaused)
         {
@@ -1664,13 +1463,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             {
                 CrashReport crashreport = CrashReport.makeCrashReport(throwable1, "Updating screen events");
                 CrashReportCategory crashreportcategory = crashreport.makeCategory("Affected screen");
-                crashreportcategory.addCrashSectionCallable("Screen name", new Callable<String>()
-                {
-                    public String call() throws Exception
-                    {
-                        return Minecraft.this.currentScreen.getClass().getCanonicalName();
-                    }
-                });
+                crashreportcategory.addCrashSectionCallable("Screen name", () -> Minecraft.this.currentScreen.getClass().getCanonicalName());
                 throw new ReportedException(crashreport);
             }
 
@@ -1698,8 +1491,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
 
         if (this.currentScreen == null || this.currentScreen.allowUserInput)
         {
-            this.mcProfiler.endStartSection("mouse");
-
             while (Mouse.next())
             {
                 int i = Mouse.getEventButton();
@@ -1762,8 +1553,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             {
                 --this.leftClickCounter;
             }
-
-            this.mcProfiler.endStartSection("keyboard");
 
             while (Keyboard.next())
             {
@@ -1923,18 +1712,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
 
                     if (this.gameSettings.showDebugInfo && this.gameSettings.showDebugProfilerChart)
                     {
-                        if (k == 11)
-                        {
-                            this.updateDebugProfilerName(0);
-                        }
 
-                        for (int j1 = 0; j1 < 9; ++j1)
-                        {
-                            if (k == 2 + j1)
-                            {
-                                this.updateDebugProfilerName(j1 + 1);
-                            }
-                        }
                     }
                 }
             }
@@ -2048,21 +1826,15 @@ public class Minecraft implements IThreadListener, IPlayerUsage
                 }
             }
 
-            this.mcProfiler.endStartSection("gameRenderer");
-
             if (!this.isGamePaused)
             {
                 this.entityRenderer.updateRenderer();
             }
 
-            this.mcProfiler.endStartSection("levelRenderer");
-
             if (!this.isGamePaused)
             {
                 this.renderGlobal.updateClouds();
             }
-
-            this.mcProfiler.endStartSection("level");
 
             if (!this.isGamePaused)
             {
@@ -2113,14 +1885,10 @@ public class Minecraft implements IThreadListener, IPlayerUsage
                 }
             }
 
-            this.mcProfiler.endStartSection("animateTick");
-
             if (!this.isGamePaused && this.theWorld != null)
             {
                 this.theWorld.doVoidFogParticles(MathHelper.floor_double(this.thePlayer.posX), MathHelper.floor_double(this.thePlayer.posY), MathHelper.floor_double(this.thePlayer.posZ));
             }
-
-            this.mcProfiler.endStartSection("particles");
 
             if (!this.isGamePaused)
             {
@@ -2129,17 +1897,15 @@ public class Minecraft implements IThreadListener, IPlayerUsage
         }
         else if (this.myNetworkManager != null)
         {
-            this.mcProfiler.endStartSection("pendingConnection");
             this.myNetworkManager.processReceivedPackets();
         }
 
-        this.mcProfiler.endSection();
         this.systemTime = getSystemTime();
     }
 
     public void launchIntegratedServer(String folderName, String worldName, WorldSettings worldSettingsIn)
     {
-        this.loadWorld((WorldClient)null);
+        this.loadWorld(null);
         System.gc();
         ISaveHandler isavehandler = this.saveLoader.getSaveLoader(folderName, false);
         WorldInfo worldinfo = isavehandler.loadWorldInfo();
@@ -2178,7 +1944,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
 
             if (s != null)
             {
-                this.loadingScreen.displayLoadingString(I18n.format(s, new Object[0]));
+                this.loadingScreen.displayLoadingString(I18n.format(s));
             }
             else
             {
@@ -2592,13 +2358,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
                 return Minecraft.this.mcLanguageManager.getCurrentLanguage().toString();
             }
         });
-        theCrash.getCategory().addCrashSectionCallable("Profiler Position", new Callable<String>()
-        {
-            public String call() throws Exception
-            {
-                return Minecraft.this.mcProfiler.profilingEnabled ? Minecraft.this.mcProfiler.getNameOfLastSection() : "N/A (disabled)";
-            }
-        });
+        theCrash.getCategory().addCrashSectionCallable("Profiler Position", () -> "N/A (disabled)");
         theCrash.getCategory().addCrashSectionCallable("CPU", new Callable<String>()
         {
             public String call()

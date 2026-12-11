@@ -1,7 +1,9 @@
 package wtf.jukclient.module.modules.misc;
 
 import me.zero.alpine.listener.Subscribe;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.Vec3;
 import wtf.jukclient.bot.BotHelper;
 import wtf.jukclient.bot.BotData;
 import wtf.jukclient.event.GameLoopEvent;
@@ -9,6 +11,7 @@ import wtf.jukclient.event.TickEvent;
 import wtf.jukclient.module.EnumCategory;
 import wtf.jukclient.module.Module;
 import wtf.jukclient.module.setting.InputSetting;
+import wtf.jukclient.util.MathUtil;
 
 public class Bot extends Module {
     private BotData bot;
@@ -49,17 +52,37 @@ public class Bot extends Module {
 
     @Subscribe
     private void onTick(TickEvent event) {
-        bot.settings.keyBindForward = mc.gameSettings.keyBindForward.isKeyDown();
-        bot.settings.keyBindBack = mc.gameSettings.keyBindBack.isKeyDown();
-        bot.settings.keyBindLeft = mc.gameSettings.keyBindLeft.isKeyDown();
-        bot.settings.keyBindRight = mc.gameSettings.keyBindRight.isKeyDown();
-        bot.settings.keyBindSprint = mc.gameSettings.keyBindSprint.isKeyDown();
-        bot.settings.keyBindJump = mc.gameSettings.keyBindJump.isKeyDown();
-        bot.settings.keyBindSneak = mc.gameSettings.keyBindSneak.isKeyDown();
+        if (bot.world != null) {
+            EntityPlayer target = null;
+            for (EntityPlayer player : bot.world.playerEntities) {
+                if (player == bot.player) continue;
+                if (target == null) {
+                    target = player;
+                }
+                else if (bot.player.getDistanceToEntity(player) < bot.player.getDistanceToEntity(target)) {
+                    target = player;
+                }
+            }
+            if (target != null) {
+                Vec3 d = bot.player.getPositionVector().subtract(target.getPositionVector());
+                float[] rot = MathUtil.vec2angles(d);
+                bot.player.rotationYaw = rot[0];
+                bot.player.rotationPitch = rot[1];
 
-        if (bot.player != null && mc.thePlayer != null) {
-            bot.player.rotationYaw = mc.thePlayer.rotationYaw;
-            bot.player.rotationPitch = mc.thePlayer.rotationPitch;
+                if (d.lengthVector() <= 3) {
+                    bot.controller.attackEntity(bot.player, target);
+                    bot.settings.keyBindForward = false;
+                    bot.settings.keyBindSprint = false;
+                    bot.settings.keyBindBack = true;
+                } else {
+                    bot.settings.keyBindForward = true;
+                    bot.settings.keyBindSprint = true;
+                    bot.settings.keyBindBack = false;
+                }
+            } else {
+                bot.settings.keyBindForward = false;
+                bot.settings.keyBindSprint = false;
+            }
         }
         bot.runTick();
     }

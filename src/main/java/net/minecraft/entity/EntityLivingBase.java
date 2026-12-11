@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+
+import lombok.Getter;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
@@ -104,8 +106,11 @@ public abstract class EntityLivingBase extends Entity
     protected double newRotationPitch;
     private boolean potionsNeedUpdate = true;
     private EntityLivingBase entityLivingToAttack;
+    @Getter
     private int revengeTimer;
+    @Getter
     private EntityLivingBase lastAttacker;
+    @Getter
     private int lastAttackerTime;
     private float landMovementFactor;
     private int jumpTicks;
@@ -184,7 +189,6 @@ public abstract class EntityLivingBase extends Entity
     {
         this.prevSwingProgress = this.swingProgress;
         super.onEntityUpdate();
-        this.worldObj.theProfiler.startSection("livingEntityBaseTick");
         boolean flag = this instanceof EntityPlayer;
 
         if (this.isEntityAlive())
@@ -237,7 +241,7 @@ public abstract class EntityLivingBase extends Entity
 
                 if (!this.worldObj.isRemote && this.isRiding() && this.ridingEntity instanceof EntityLivingBase)
                 {
-                    this.mountEntity((Entity)null);
+                    this.mountEntity(null);
                 }
             }
             else
@@ -290,7 +294,7 @@ public abstract class EntityLivingBase extends Entity
             }
             else if (this.ticksExisted - this.revengeTimer > 100)
             {
-                this.setRevengeTarget((EntityLivingBase)null);
+                this.setRevengeTarget(null);
             }
         }
 
@@ -300,7 +304,6 @@ public abstract class EntityLivingBase extends Entity
         this.prevRotationYawHead = this.rotationYawHead;
         this.prevRotationYaw = this.rotationYaw;
         this.prevRotationPitch = this.rotationPitch;
-        this.worldObj.theProfiler.endSection();
     }
 
     public boolean isChild()
@@ -369,25 +372,10 @@ public abstract class EntityLivingBase extends Entity
         return this.entityLivingToAttack;
     }
 
-    public int getRevengeTimer()
-    {
-        return this.revengeTimer;
-    }
-
     public void setRevengeTarget(EntityLivingBase livingBase)
     {
         this.entityLivingToAttack = livingBase;
         this.revengeTimer = this.ticksExisted;
-    }
-
-    public EntityLivingBase getLastAttacker()
-    {
-        return this.lastAttacker;
-    }
-
-    public int getLastAttackerTime()
-    {
-        return this.lastAttackerTime;
     }
 
     public void setLastAttacker(Entity entityIn)
@@ -507,8 +495,8 @@ public abstract class EntityLivingBase extends Entity
 
         while (iterator.hasNext())
         {
-            Integer integer = (Integer)iterator.next();
-            PotionEffect potioneffect = (PotionEffect)this.activePotionsMap.get(integer);
+            Integer integer = iterator.next();
+            PotionEffect potioneffect = this.activePotionsMap.get(integer);
 
             if (!potioneffect.onUpdate(this))
             {
@@ -539,7 +527,7 @@ public abstract class EntityLivingBase extends Entity
 
         if (i > 0)
         {
-            boolean flag = false;
+            boolean flag;
 
             if (!this.isInvisible())
             {
@@ -555,7 +543,7 @@ public abstract class EntityLivingBase extends Entity
                 flag &= this.rand.nextInt(5) == 0;
             }
 
-            if (flag && i > 0)
+            if (flag)
             {
                 double d0 = (double)(i >> 16 & 255) / 255.0D;
                 double d1 = (double)(i >> 8 & 255) / 255.0D;
@@ -575,16 +563,16 @@ public abstract class EntityLivingBase extends Entity
         else
         {
             int i = PotionHelper.calcPotionLiquidColor(this.activePotionsMap.values());
-            this.dataWatcher.updateObject(8, Byte.valueOf((byte)(PotionHelper.getAreAmbient(this.activePotionsMap.values()) ? 1 : 0)));
-            this.dataWatcher.updateObject(7, Integer.valueOf(i));
+            this.dataWatcher.updateObject(8, (byte) (PotionHelper.getAreAmbient(this.activePotionsMap.values()) ? 1 : 0));
+            this.dataWatcher.updateObject(7, i);
             this.setInvisible(this.isPotionActive(Potion.invisibility.id));
         }
     }
 
     protected void resetPotionEffectMetadata()
     {
-        this.dataWatcher.updateObject(8, Byte.valueOf((byte)0));
-        this.dataWatcher.updateObject(7, Integer.valueOf(0));
+        this.dataWatcher.updateObject(8, (byte) 0);
+        this.dataWatcher.updateObject(7, 0);
     }
 
     public void clearActivePotions()
@@ -593,8 +581,8 @@ public abstract class EntityLivingBase extends Entity
 
         while (iterator.hasNext())
         {
-            Integer integer = (Integer)iterator.next();
-            PotionEffect potioneffect = (PotionEffect)this.activePotionsMap.get(integer);
+            Integer integer = iterator.next();
+            PotionEffect potioneffect = this.activePotionsMap.get(integer);
 
             if (!this.worldObj.isRemote)
             {
@@ -1600,10 +1588,7 @@ public abstract class EntityLivingBase extends Entity
         }
 
         this.onGroundSpeedFactor += (f3 - this.onGroundSpeedFactor) * 0.3F;
-        this.worldObj.theProfiler.startSection("headTurn");
         f2 = this.updateDistance(f1, f2);
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("rangeChecks");
 
         while (this.rotationYaw - this.prevRotationYaw < -180.0F)
         {
@@ -1645,7 +1630,6 @@ public abstract class EntityLivingBase extends Entity
             this.prevRotationYawHead += 360.0F;
         }
 
-        this.worldObj.theProfiler.endSection();
         this.movedDistance += f2;
     }
 
@@ -1722,8 +1706,6 @@ public abstract class EntityLivingBase extends Entity
             this.motionZ = 0.0D;
         }
 
-        this.worldObj.theProfiler.startSection("ai");
-
         if (this.isMovementBlocked())
         {
             this.isJumping = false;
@@ -1733,13 +1715,8 @@ public abstract class EntityLivingBase extends Entity
         }
         else if (this.isServerWorld())
         {
-            this.worldObj.theProfiler.startSection("newAi");
             this.updateEntityActionState();
-            this.worldObj.theProfiler.endSection();
         }
-
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("jump");
 
         if (this.isJumping)
         {
@@ -1762,21 +1739,15 @@ public abstract class EntityLivingBase extends Entity
             this.jumpTicks = 0;
         }
 
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("travel");
         this.moveStrafing *= 0.98F;
         this.moveForward *= 0.98F;
         this.randomYawVelocity *= 0.9F;
         this.moveEntityWithHeading(this.moveStrafing, this.moveForward);
-        this.worldObj.theProfiler.endSection();
-        this.worldObj.theProfiler.startSection("push");
 
         if (!this.worldObj.isRemote)
         {
             this.collideWithNearbyEntities();
         }
-
-        this.worldObj.theProfiler.endSection();
     }
 
     protected void updateEntityActionState()
