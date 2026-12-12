@@ -1,5 +1,6 @@
 package wtf.jukclient.module.modules.misc;
 
+import lombok.Getter;
 import me.zero.alpine.listener.Subscribe;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ChatComponentText;
@@ -14,6 +15,7 @@ import wtf.jukclient.module.setting.InputSetting;
 import wtf.jukclient.util.MathUtil;
 
 public class Bot extends Module {
+    @Getter
     private BotData bot;
 
     private final InputSetting username = addSetting(new InputSetting("username"));
@@ -48,6 +50,7 @@ public class Bot extends Module {
     public void onDisable() {
         super.onDisable();
         bot.disconnectAndKillThread();
+        bot = null;
     }
 
     @Subscribe

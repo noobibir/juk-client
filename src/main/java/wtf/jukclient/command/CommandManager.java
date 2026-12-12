@@ -41,7 +41,7 @@ public class CommandManager implements Subscriber {
         if (!message.startsWith(".")) return;
         event.cancel();
         message = message.substring(1);
-        String[] parts = message.split("\\.");
+        String[] parts = message.split(" ");
         String commandName = parts[0];
         String[] args = Arrays.copyOfRange(parts, 1, parts.length);
         Command cmd = commands.getOrDefault(parts[0], null);
